@@ -1,13 +1,16 @@
 import json
 from pathlib import Path
+from threading import Thread
 from traceback import print_exc
 
-from core.queueing import QUEUE, broker
+from core.queueing import QUEUE, broker, pop_review, requeue_processing_reviews
 from domain.learning import calculate
+from domain import review
 
 pulse = Path('/tmp/compute-heartbeat')
 
-def serve():
+
+def serve_compute():
     while True:
         broker.ping()
         pulse.touch()
@@ -29,10 +32,31 @@ def serve():
             pipe.execute()
         pulse.touch()
 
+
+def serve_reviews():
+    while True:
+        broker.ping()
+        pulse.touch()
+        code = pop_review(timeout=2)
+        if code is None:
+            continue
+        try:
+            review.serve_once(code)
+        except Exception:
+            print_exc()
+        pulse.touch()
+
+
+def serve():
+    Thread(target=serve_reviews, name='review-worker', daemon=True).start()
+    serve_compute()
+
+
 if __name__ == '__main__':
     for raw in broker.lrange(f'{QUEUE}:processing', 0, -1):
         with broker.pipeline() as pipe:
             pipe.lpush(QUEUE, raw)
             pipe.lrem(f'{QUEUE}:processing', 1, raw)
             pipe.execute()
+    requeue_processing_reviews()
     serve()

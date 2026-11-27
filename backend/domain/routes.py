@@ -1,13 +1,13 @@
 from fastapi import APIRouter,Depends
 from core.auth import actor,allow
 from core.roles import REVIEW,WRITE
-from domain import counting,disposition,placement,readback
+from domain import counting,disposition,placement,readback,review_routes
 from domain.forms import CountFrame,Custody,Inspection,Place,Signature
 
 room=APIRouter(prefix='/room')
 frame=APIRouter(prefix='/counts')
 claims=APIRouter(prefix='/custody')
-routers=(room,frame,claims)
+routers=(room,frame,claims,review_routes.router)
 
 
 @room.get('')

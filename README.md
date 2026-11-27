@@ -26,9 +26,9 @@ docker compose exec -T backend python -m scripts.seed_demo
 |---|---|
 | frontend | Nginx + HTML、CSS、ES modules |
 | backend | Python 3.11 + FastAPI + SQLAlchemy |
-| worker | 从 Redis 消费清点计算并运行 Bagging + LinearSVC |
+| worker | 从 Redis 消费清点计算与影像复盘，运行 Bagging + LinearSVC |
 | db | PostgreSQL 16 领域表、约束和事务锁 |
-| redis | 计算队列、结果凭证、心跳 |
+| redis | 计算队列、复盘队列、结果凭证、心跳 |
 
 `.env.example` 提供 Compose 项目名称、端口、`DB_PASSWORD`、`JWT_SECRET` 和 `SEED_DEMO`。本地开发安装 `backend/requirements.txt` 后可设置 `DATABASE_URL`、`REDIS_URL`、`JWT_SECRET` 和 `SEED_DEMO=true`，从 `backend/` 启动 `uvicorn core.app:app` 以及 `python -m core.worker`。浏览器调用 nginx 前缀挂载的 API。
 
@@ -48,5 +48,17 @@ docker compose exec -T backend python -m scripts.seed_demo
 Python 把整箱应有数与各阶段实数换成三段差额比，再附加盖面遮挡、模糊影像、盘沿重叠与交接间隔的归一值。训练使用 200 条固定种子模拟数据，独立模拟留出 56 条。48 个 bootstrap 基学习器分别做标准化和 LinearSVC，按基学习器类别票数汇总。留出准确率只对应模拟分布。模型给复核员提示，归责需要人工选择段和责任人，最终数量来自真实录入读数。
 
 `backend/domain/manifest.py` 与 `evidence_tables.py` 定义领域表。业务链在 `placement.py`、`counting.py` 和 `disposition.py`。模型在 `learning.py`，页面在 `frontend/src/pages/`。箱状态、宴台状态、差错状态、分段字典在 `backend/domain/labels.py` 和 `frontend/src/custody-state.js`，用于表约束和办理提示。角色也分别定义为 `backend/core/roles.py`、`frontend/src/store.js`。
+
+## 影像读数复盘
+
+差错结案后，复核员可在「影像复盘」页对盖面遮挡、模糊影像、盘沿重叠三个影像读数各填一个两位小数闭区间，其余读数（三段差额比、交接间隔）沿用原清点票。复盘引擎（`domain/review.py`）按原票签单时记录的模型版本（`count_frames.model_name`）遍历区间内全部两位小数组合，找全所有能拿第一（含并列）的分段类别，每类保留一组可复现的读数与票比（`image_review_findings`）。
+
+- 扫描在 worker 异步执行（Redis `review_requests` 队列），请求立即返回 `running`，前端轮询 `/reviews/{code}` 查看进度，整张范围查完才置 `ready` 并给出结论。
+- 进度按三维网格游标落库（`cursor_*`、`scanned_cells`）。中断后在页面点「从断处接着查」或调 `POST /reviews/{code}/resume` 即从断点续扫，已找到的类别读数照样保留；同进程锁与行锁保证重复入队不漏格、不重复计数。
+- 对同一差错重复发起复盘不新增单，直接返回原复盘单。
+- 旧清点单找不到原模型（未记录模型版本或版本不一致）时，复盘单置 `unavailable` 并写明原因，标明查不了，不能恢复扫描。
+- 复盘只读原清点票，原票票比（`votes`）保留不改写。
+
+接口（均需登录，写操作限复核员）：`GET /reviews`、`POST /reviews`、`GET /reviews/{code}`、`POST /reviews/{code}/resume`。
 
 源码使用 MIT 许可，见 `LICENSE`。

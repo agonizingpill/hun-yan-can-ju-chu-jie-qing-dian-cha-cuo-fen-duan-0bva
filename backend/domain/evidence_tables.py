@@ -11,6 +11,7 @@ counts = Table(
     Column('blur_share',Float,nullable=False),
     Column('edge_overlap',Float,nullable=False),
     Column('handoff_gap',Float,nullable=False),
+    Column('model_name',String(48)),
     Column('model_segment',String(18),nullable=False),
     Column('votes',JSON,nullable=False),
     Column('missing',Integer,nullable=False),

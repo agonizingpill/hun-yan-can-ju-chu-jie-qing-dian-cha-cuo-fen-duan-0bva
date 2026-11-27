@@ -1,5 +1,5 @@
 from typing import Annotated
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from domain.labels import Segment
 
 Code = Annotated[str,StringConstraints(strip_whitespace=True,pattern=r'^[A-Z0-9][A-Z0-9-]{2,21}$')]
@@ -43,3 +43,20 @@ class Inspection(Input):
     correctly_labeled_table: Code
     witnessed_tag: Code
     counted: Count
+
+
+class ReviewRange(Input):
+    lo: Ratio
+    hi: Ratio
+
+
+class ReviewRequest(Input):
+    issue_code: Code
+    ranges: dict[str,ReviewRange]
+
+    @model_validator(mode='after')
+    def _check_range_keys(self):
+        required = {'covered_ratio', 'blur_share', 'edge_overlap'}
+        if set(self.ranges) != required:
+            raise ValueError('ranges 必须且只能包含 covered_ratio、blur_share、edge_overlap 三个影像读数范围')
+        return self

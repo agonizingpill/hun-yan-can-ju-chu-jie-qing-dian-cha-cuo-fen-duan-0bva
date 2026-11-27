@@ -6,4 +6,6 @@ export const room = {
   result:awaitCompute, sign:body=>request('/counts/sign',body),
   issues:()=>request('/custody'), assign:(code,body)=>request('/custody/'+code+'/assign',body),
   resolve:(code,body)=>request('/custody/'+code+'/resolve',body),
+  reviews:()=>request('/reviews'), review:body=>request('/reviews',body),
+  reviewDetail:code=>request('/reviews/'+code), resumeReview:code=>request('/reviews/'+code+'/resume',{}),
 };
